@@ -4,18 +4,26 @@ import { nanoid } from "nanoid"
 import Confetti from "react-confetti"
 
 export default function App() {
+  const rollSound = useRef(null)
+  const winSound = useRef(null)
+  const winHandled = useRef(false)
   const [dice, setDice] = useState(() => generateAllNewDice())
   const [seconds, setSeconds] = useState(0)
   const [gameStarted, setGamestarted] = useState(false)
   const [rollCount, setRollCount] = useState(0)
-  const [bestTime, setBestTime] = useState(()=>{
+  const [bestTime, setBestTime] = useState(() => {
     const savedTime = localStorage.getItem("tenzies-best-time")
-    return savedTime === null ? null :Number(savedTime)
+    return savedTime === null ? null : Number(savedTime)
   })
   const buttonRef = useRef(null)
 
   const gameWon = dice.every(die => die.isHeld) &&
     dice.every(die => die.value === dice[0].value)
+
+  useEffect(() => {
+    rollSound.current = new Audio("/sounds/roll.mp3")
+    winSound.current = new Audio("/sounds/win.mp3")
+  }, [])
 
   useEffect(() => {
     if (!gameStarted || gameWon) return
@@ -35,11 +43,21 @@ export default function App() {
   }, [gameWon])
 
   useEffect(() => {
-    if(!gameWon) return 
-    
-    if (bestTime === null || seconds < bestTime){
+    if (!gameWon) {
+      winHandled.current = false
+      return
+    }
+    if (winHandled.current) return
+    winHandled.current = true
+
+    if (winSound.current) {
+      winSound.current.currentTime = 0
+      winSound.current.play().catch(() => {})
+    }
+
+    if (bestTime === null || seconds < bestTime) {
       setBestTime(seconds)
-      localStorage.setItem("tenzies-best-time",String(seconds))
+      localStorage.setItem("tenzies-best-time", String(seconds))
     }
   }, [gameWon, bestTime, seconds])
 
@@ -54,6 +72,11 @@ export default function App() {
   }
 
   function rollDice() {
+    if (rollSound.current) {
+      rollSound.current.currentTime = 0
+      rollSound.current.play().catch(() => {})
+    }
+
     if (gameWon) {
       setDice(generateAllNewDice())
       setRollCount(0)
@@ -73,6 +96,7 @@ export default function App() {
   }
 
   function hold(id) {
+    if (gameWon) return
     setGamestarted(true)
 
     setDice(oldDice => oldDice.map(die =>
@@ -94,9 +118,15 @@ export default function App() {
   return (
     <main>
       {gameWon && <Confetti />}
+
       <div aria-live="polite">
-        {gameWon && <p>Congratulations! You won! Press "New Game" to start again.</p>}
+        {gameWon &&( 
+             <p>
+               You won in {seconds} seconds and {rollCount} rolls!
+              </p>
+             )}
       </div>
+
       <p>Best Time: {bestTime ===null ? "--" : `${bestTime}`}</p>
       <p>Rolls: {rollCount}</p>
       <p> Time : {seconds}s </p>
